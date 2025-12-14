@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Royal Casino Roulette - Haunted Edition</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js CDN for Audio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Cinzel & Noto Serif JP & Creepster (for Ghost Mode) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+JP:wght@500;700;900&family=Creepster&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --felt-green: #0a3d2e;
+            --gold-light: #fef9c3;
+            --gold-base: #d4af37;
+            --gold-dark: #854d0e;
+            --wood-dark: #2a0a04;
+            --wood-light: #4a1c12;
+        }
+
+        body {
+            font-family: 'Cinzel', 'Noto Serif JP', serif;
+        }
+
+        /* カスタムスクロールバー */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #051a15; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e5c45; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #2a7a5c; }
+        
+        /* カラーピッカー */
+        input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 150%; height: 150%;
+            border: none; padding: 0;
+            cursor: pointer; position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; }
+
+        /* フェルト背景（ノイズテクスチャ合成） */
+        .bg-casino-felt {
+            background-color: var(--felt-green);
+            background-image: 
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.15'/%3E%3C/svg%3E"),
+                radial-gradient(circle at 50% 30%, #165c45 0%, #020a08 100%);
+            background-blend-mode: overlay, normal;
+            transition: filter 0.5s;
+        }
+
+        /* マホガニーウッドの質感 */
+        .bg-mahogany {
+            background: 
+                linear-gradient(to bottom, rgba(0,0,0,0.2), rgba(0,0,0,0.8)),
+                repeating-linear-gradient(45deg, var(--wood-dark) 0px, var(--wood-dark) 2px, var(--wood-light) 3px, var(--wood-light) 6px);
+            box-shadow: 
+                0 20px 50px rgba(0,0,0,0.9),
+                inset 0 2px 10px rgba(255,255,255,0.1);
+        }
+
+        /* 3Dボタン（カジノチップ風） */
+        .btn-chip {
+            transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.1s;
+            background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
+            box-shadow: 
+                0 8px 0 #450a0a, 
+                0 15px 20px rgba(0,0,0,0.6),
+                inset 0 2px 5px rgba(255,255,255,0.4),
+                inset 0 -2px 5px rgba(0,0,0,0.2);
+            border: 4px dashed rgba(255,255,255,0.4);
+        }
+        .btn-chip:active:not(:disabled) {
+            transform: translateY(6px);
+            box-shadow: 
+                0 2px 0 #450a0a, 
+                inset 0 2px 5px rgba(0,0,0,0.4);
+        }
+        .btn-chip:disabled {
+            filter: grayscale(100%);
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #333;
+            cursor: not-allowed;
+            border-color: rgba(255,255,255,0.1);
+        }
+
+        /* 3Dステージとチルト */
+        .perspective-stage { perspective: 1200px; }
+        .tilt-wheel {
+            transform-style: preserve-3d;
+            transform: rotateX(20deg);
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .tilt-wheel:hover { transform: rotateX(10deg) scale(1.03); }
+
+        /* LEDライト */
+        @keyframes blink-gold {
+            0%, 100% { opacity: 0.4; transform: scale(0.8); box-shadow: 0 0 0 transparent; background-color: #fcd34d; }
+            50% { opacity: 1; transform: scale(1.2); box-shadow: 0 0 15px #fbbf24; background-color: #fffbeb; }
+        }
+        .led-light { animation: blink-gold 2s infinite; }
+        .led-light:nth-child(even) { animation-delay: 1s; }
+
+        /* ゴールドフレーム */
+        .gold-frame {
+            background: conic-gradient(
+                var(--gold-dark) 0deg, 
+                var(--gold-base) 45deg, 
+                var(--gold-light) 90deg, 
+                var(--gold-base) 135deg, 
+                var(--gold-dark) 180deg, 
+                var(--gold-base) 225deg, 
+                var(--gold-light) 270deg, 
+                var(--gold-base) 315deg, 
+                var(--gold-dark) 360deg
+            );
+            box-shadow: 
+                inset 0 0 20px rgba(0,0,0,0.8),
+                0 0 0 1px rgba(255,230,100,0.3);
+        }
+        
+        /* アニメーション類 */
+        @keyframes sink {
+            0% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+            100% { opacity: 0; transform: translateY(100vh) scale(0.5); filter: blur(10px); }
+        }
+        .confetti {
+            position: fixed; width: 10px; height: 10px; opacity: 0;
+            animation: fall 4s ease-in-out forwards; pointer-events: none; z-index: 100;
+        }
+        @keyframes fall {
+            0% { opacity: 1; transform: translate(0, 0) rotateZ(0deg) rotateY(0deg); }
+            100% { opacity: 0; transform: translate(var(--x), var(--y)) rotateZ(720deg) rotateY(360deg); }
+        }
+        .animate-pulse-gold { animation: pulse-gold 2s infinite; }
+        @keyframes pulse-gold {
+            0% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(234, 179, 8, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0); }
+        }
+
+        /* --- お化けモード用スタイル --- */
+        .haunted-bg {
+            filter: grayscale(80%) contrast(150%) hue-rotate(240deg) !important;
+            transition: filter 2s ease;
+        }
+        
+        /* 1. 文字消失 */
+        .ghost-vanish text {
+            opacity: 0 !important;
+            transition: opacity 1s ease-in-out;
+        }
+
+        /* 2. 高速回転 */
+        @keyframes chaos-spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(3600deg); }
+        }
+        .ghost-spin-fast {
+            animation: chaos-spin 2s linear infinite !important;
+        }
+
+        /* 3. 逃げ出す */
+        @keyframes run-away {
+            0% { transform: translate(0, 0); }
+            10% { transform: translate(-10px, 0); }
+            20% { transform: translate(10px, 0); }
+            30% { transform: translate(-10px, 0); }
+            40% { transform: translate(10px, 0); }
+            50% { transform: translate(0, 0) scale(1.1); }
+            100% { transform: translate(100vw, -100vh) rotate(720deg) scale(0); opacity: 0; }
+        }
+        .ghost-run-away {
+            animation: run-away 2.5s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+        }
+
+        /* 4. ひっくり返る */
+        .ghost-flip {
+            transform: rotateX(180deg) rotateZ(180deg) !important;
+            transition: transform 1s cubic-bezier(0.68, -0.55, 0.265, 1.55) !important;
+        }
+
+        /* 5. 文字飛散 */
+        @keyframes fly-text {
+            0% { transform: translate(0,0) rotate(0); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) rotate(var(--tr)); opacity: 0; }
+        }
+        .ghost-fly-text text {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: fly-text 1.5s ease-in forwards;
+        }
+
+        /* 6. ホラーフォント */
+        .ghost-font text {
+            font-family: 'Creepster', cursive !important;
+            fill: #ff0000 !important;
+            stroke: #000 !important;
+        }
+    </style>
+</head>
+<body class="font-sans text-slate-100 bg-casino-felt overflow-x-hidden selection:bg-yellow-600 selection:text-white min-h-screen transition-all duration-1000" id="bodyElement">
+    
+    <!-- 環境光効果 -->
+    <div class="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_50%_0%,_rgba(255,255,255,0.15)_0%,_transparent_60%)]"></div>
+
+    <div id="app" class="relative z-10 min-h-screen p-6 flex flex-col items-center">
+        
+        <header class="mb-12 mt-4 text-center relative">
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-20 bg-yellow-500/20 blur-3xl rounded-full pointer-events-none"></div>
+            <h1 class="text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-400 to-yellow-700 flex items-center gap-4 justify-center drop-shadow-[0_4px_4px_rgba(0,0,0,0.9)] tracking-widest relative z-10">
+                <!-- 隠しボタン: 左側の王冠 -->
+                <div id="ghostTrigger" class="cursor-pointer hover:scale-110 active:scale-95 transition-transform" title="...">
+                    <i data-lucide="crown" class="w-12 h-12 text-yellow-500 fill-yellow-400 drop-shadow-lg"></i>
+                </div>
+                ROYAL CASINO
+                <i data-lucide="crown" class="w-12 h-12 text-yellow-500 fill-yellow-400 drop-shadow-lg"></i>
+            </h1>
+            <div class="mt-4 flex items-center justify-center gap-4">
+                <div class="h-[1px] w-16 bg-gradient-to-r from-transparent via-yellow-600 to-transparent"></div>
+                <p class="text-yellow-100/80 text-sm tracking-[0.3em] font-light uppercase text-shadow-sm">
+                    Premium Roulette
+                </p>
+                <div class="h-[1px] w-16 bg-gradient-to-r from-transparent via-yellow-600 to-transparent"></div>
+            </div>
+        </header>
+
+        <main class="w-full max-w-7xl flex flex-col lg:flex-row gap-20 items-center lg:items-start justify-center">
+            
+            <!-- 左側：ルーレット本体 (3Dステージ) -->
+            <div class="flex flex-col items-center gap-12 flex-1 perspective-stage">
+                
+                <!-- 3Dチルトコンテナ -->
+                <div id="tiltWheelContainer" class="tilt-wheel relative">
+                    <!-- 床の影 -->
+                    <div class="absolute -bottom-16 left-1/2 -translate-x-1/2 w-[120%] h-20 bg-black/80 blur-2xl rounded-[100%] transform scale-y-50 pointer-events-none"></div>
+
+                    <!-- ウッドフレーム (外周) -->
+                    <div class="relative p-4 rounded-full bg-mahogany">
+                        <!-- ゴールドフレーム (内周) -->
+                        <div class="relative p-3 rounded-full gold-frame">
+                            
+                            <!-- LEDリング -->
+                            <div class="absolute inset-1.5 rounded-full border-2 border-black/40 flex items-center justify-center">
+                                 <!-- JSでLEDライトを配置 -->
+                                 <div id="ledContainer" class="absolute inset-0 rounded-full animate-[spin_120s_linear_infinite]"></div>
+                            </div>
+
+                            <!-- フェルト部分 -->
+                            <div class="relative rounded-full bg-[#0a2e22] shadow-[inset_0_0_30px_rgba(0,0,0,1)] p-4 border border-yellow-900/50">
+                                
+                                <!-- ルーレット盤面 -->
+                                <div class="relative w-[340px] h-[340px] sm:w-[450px] sm:h-[450px]">
+                                    
+                                    <!-- 針 (固定) -->
+                                    <div class="absolute -top-12 left-1/2 -translate-x-1/2 z-30 filter drop-shadow-2xl" style="transform: translateZ(80px);">
+                                        <div class="w-20 h-24 flex flex-col items-center">
+                                            <!-- 宝石風の針の根本 -->
+                                            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-200 to-yellow-700 border border-white/60 shadow-[0_4px_10px_rgba(0,0,0,0.5)] z-10 relative">
+                                                <div class="absolute inset-0 rounded-full bg-yellow-400/30 animate-pulse"></div>
+                                            </div>
+                                            <!-- 針の先端 -->
+                                            <div class="w-0 h-0 -mt-4 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[60px] border-t-red-600 filter drop-shadow-[0_4px_2px_rgba(0,0,0,0.4)]"></div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 回転する円盤 -->
+                                    <div id="wheel" class="w-full h-full rounded-full overflow-hidden bg-slate-900 relative shadow-[0_10px_30px_rgba(0,0,0,0.8)] transition-transform duration-[4000ms] ease-[cubic-bezier(0.15,0.85,0.15,1)] border-[8px] border-[#854d0e]">
+                                        <!-- SVGコンテンツはJSで挿入 -->
+                                    </div>
+                                    
+                                    <!-- 中央スピナー (ハブ) -->
+                                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 z-30 flex items-center justify-center">
+                                        <!-- 金属ハブ台座 -->
+                                        <div class="w-full h-full rounded-full bg-gradient-to-br from-gray-300 via-gray-100 to-gray-400 shadow-[0_20px_40px_rgba(0,0,0,0.8),inset_0_2px_10px_rgba(255,255,255,1)] border-[6px] border-gray-500 flex items-center justify-center">
+                                            <!-- スタートボタン (チップ風) -->
+                                            <button id="spinButton" disabled class="btn-chip w-28 h-28 rounded-full text-white flex flex-col items-center justify-center group relative overflow-hidden">
+                                                <div class="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                                                <span class="text-[10px] font-bold text-red-100 tracking-[0.3em] group-hover:text-white transition-colors relative z-10">BET</span>
+                                                <span class="text-3xl font-black italic -mt-1 drop-shadow-md relative z-10 text-shadow">SPIN</span>
+                                            </button>
+                                        </div>
+                                        <!-- 装飾ビス -->
+                                        <div class="absolute top-3 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-gradient-to-b from-gray-100 to-gray-600 shadow-sm"></div>
+                                        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-gradient-to-b from-gray-100 to-gray-600 shadow-sm"></div>
+                                        <div class="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-gradient-to-b from-gray-100 to-gray-600 shadow-sm"></div>
+                                        <div class="absolute right-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-gradient-to-b from-gray-100 to-gray-600 shadow-sm"></div>
+                                    </div>
+                                    
+                                    <!-- 盤面の光沢ガラス表現 -->
+                                    <div class="absolute inset-0 rounded-full pointer-events-none bg-gradient-to-tr from-white/10 via-transparent to-transparent z-20" style="mix-blend-mode: overlay;"></div>
+                                    <div class="absolute inset-0 rounded-full pointer-events-none shadow-[inset_0_0_40px_rgba(0,0,0,0.6)] z-20"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ステータス表示 -->
+                <div class="text-center flex flex-col items-center justify-center gap-4 mt-8" style="transform: rotateX(10deg);">
+                    <div id="segmentCountDisplay" class="text-base font-bold text-yellow-500 bg-black/60 backdrop-blur-md px-10 py-3 rounded-full border border-yellow-600/50 shadow-[0_0_20px_rgba(234,179,8,0.15)] tracking-widest font-mono">
+                        TOTAL AREAS: 0
+                    </div>
+                    <button id="reShuffleButton" class="group text-xs flex items-center gap-3 text-yellow-100/60 hover:text-yellow-400 transition-colors uppercase tracking-[0.2em]" disabled>
+                        <span class="p-2 rounded-full border border-yellow-900/50 bg-black/30 group-hover:border-yellow-500 group-hover:bg-yellow-900/30 transition-all">
+                             <i data-lucide="shuffle" class="w-4 h-4"></i>
+                        </span>
+                        SHUFFLE PLACEMENT
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右側：設定パネル (ベットテーブル風) -->
+            <div class="w-full max-w-md bg-[#0f2820]/90 backdrop-blur-xl rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] border border-yellow-900/30 p-1 flex-1 text-slate-200 overflow-hidden ring-1 ring-white/5 relative">
+                <!-- パネル装飾 -->
+                <div class="absolute top-0 right-0 w-32 h-32 bg-yellow-600/10 blur-[50px] rounded-full pointer-events-none"></div>
+
+                <div class="bg-gradient-to-b from-[#1a4034] to-[#0f2820] rounded-lg h-full p-6 relative z-10">
+                    
+                    <!-- パネルヘッダー -->
+                    <div class="flex justify-between items-end mb-6 border-b border-yellow-800/30 pb-4">
+                        <div>
+                            <h2 class="font-bold text-xl text-yellow-500 flex items-center gap-2 font-serif tracking-wider">
+                                <i data-lucide="settings-2" class="w-5 h-5 text-yellow-600"></i>
+                                BETTING TABLE
+                            </h2>
+                            <p class="text-[10px] text-green-300/50 uppercase tracking-widest mt-1">Configure your destiny</p>
+                        </div>
+                        <button id="clearAllButton" class="text-[10px] flex items-center gap-1.5 text-red-400 hover:text-red-200 bg-red-950/40 hover:bg-red-900/60 px-3 py-1.5 rounded border border-red-900/50 transition-all uppercase tracking-wider" title="全消去">
+                           <i data-lucide="trash" class="w-3 h-3"></i> Clear Table
+                        </button>
+                    </div>
+
+                    <!-- プリセット管理 -->
+                    <div class="mb-8 bg-[#0a231c] rounded-lg p-1 border border-green-900/50 shadow-inner">
+                        <div class="p-4 border border-dashed border-green-800/50 rounded flex flex-col gap-3">
+                            <div class="flex items-center justify-between">
+                                <label class="text-[10px] text-yellow-600 font-bold uppercase tracking-widest">Saved Presets</label>
+                                <button id="resetButton" class="text-[10px] text-green-500 hover:text-green-300 flex items-center gap-1 transition-colors">
+                                    <i data-lucide="rotate-ccw" class="w-3 h-3"></i> FACTORY RESET
+                                </button>
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <div class="relative flex-1 group">
+                                    <select id="presetSelect" class="w-full pl-4 pr-8 py-2.5 bg-[#051510] border border-green-800 rounded text-sm focus:outline-none focus:border-yellow-600 text-yellow-100/90 appearance-none font-serif tracking-wide transition-colors group-hover:border-green-700">
+                                        <option value="current">Current Table</option>
+                                    </select>
+                                    <i data-lucide="chevron-down" class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-green-600 pointer-events-none"></i>
+                                </div>
+                                 <button id="deletePresetButton" disabled class="bg-[#1a0a0a] text-red-500 w-10 rounded hover:bg-red-900/30 hover:text-red-300 disabled:opacity-20 transition-colors flex items-center justify-center border border-red-900/30">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <div class="flex gap-2">
+                                <input id="presetNameInput" type="text" placeholder="Preset Name" class="flex-1 px-4 py-2 bg-[#051510] border border-green-800 rounded focus:outline-none focus:border-yellow-600 text-sm text-yellow-100/90 placeholder-green-800/50 font-serif" />
+                                <button id="savePresetButton" class="bg-gradient-to-b from-yellow-600 to-yellow-800 text-white w-10 rounded hover:from-yellow-500 hover:to-yellow-700 disabled:opacity-50 transition-all shadow-lg active:scale-95 flex items-center justify-center border-t border-yellow-500/30">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 追加フォーム -->
+                    <form id="addItemForm" class="flex gap-2 mb-6">
+                        <input id="newInputText" type="text" placeholder="Add new selection..." class="flex-1 px-4 py-3 bg-[#051510] border border-green-800 rounded-lg focus:outline-none focus:border-yellow-600 text-sm text-white placeholder-green-700 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)] font-serif" />
+                        <button type="submit" class="bg-gradient-to-b from-green-700 to-green-900 text-white w-14 rounded-lg hover:from-green-600 hover:to-green-800 disabled:opacity-50 transition-all shadow-lg active:scale-95 flex items-center justify-center border-t border-green-500/30 group">
+                            <i data-lucide="plus" class="w-5 h-5 group-hover:scale-110 transition-transform"></i>
+                        </button>
+                    </form>
+
+                    <!-- アイテムリスト -->
+                    <div id="itemsContainer" class="max-h-[350px] overflow-y-auto pr-2 space-y-3 custom-scrollbar">
+                        <!-- アイテムはJSで挿入 -->
+                    </div>
+
+                    <div id="minItemsWarning" class="text-xs text-yellow-600 mt-6 hidden bg-yellow-950/30 p-3 rounded text-center border border-yellow-900/50 font-serif italic">
+                        <i data-lucide="alert-circle" class="w-3 h-3 inline mr-1"></i> Place at least 2 bets to spin
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 結果モーダル -->
+        <div id="resultModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl animate-in fade-in duration-500">
+            <!-- 光の柱エフェクト -->
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+                <div class="w-[300px] h-[200vh] bg-gradient-to-b from-yellow-500/0 via-yellow-600/10 to-yellow-500/0 blur-3xl transform rotate-12 animate-pulse"></div>
+            </div>
+
+            <div id="modalContent" class="bg-gradient-to-b from-[#1a4034] to-[#051510] rounded-[2rem] p-12 max-w-md w-full text-center shadow-[0_0_80px_rgba(0,0,0,1)] transform transition-all scale-100 relative border border-yellow-600/30">
+                <!-- 装飾コーナー -->
+                <div class="absolute top-4 left-4 w-4 h-4 border-t-2 border-l-2 border-yellow-600/50 rounded-tl"></div>
+                <div class="absolute top-4 right-4 w-4 h-4 border-t-2 border-r-2 border-yellow-600/50 rounded-tr"></div>
+                <div class="absolute bottom-4 left-4 w-4 h-4 border-b-2 border-l-2 border-yellow-600/50 rounded-bl"></div>
+                <div class="absolute bottom-4 right-4 w-4 h-4 border-b-2 border-r-2 border-yellow-600/50 rounded-br"></div>
+
+                <button id="closeModalButton" class="absolute top-4 right-4 text-green-600 hover:text-white transition-colors p-2 rounded-full hover:bg-white/5">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+                
+                <div id="modalIcon" class="mx-auto w-32 h-32 rounded-full flex items-center justify-center mb-8 border-[6px] border-[#0a231c] shadow-[0_10px_30px_rgba(0,0,0,0.5)] relative z-10 bg-[#0a231c] ring-1 ring-yellow-600/30">
+                    <!-- アイコン -->
+                </div>
+                
+                <h3 id="modalTitle" class="text-yellow-600 font-bold mb-3 tracking-[0.4em] uppercase text-xs font-serif">The Result</h3>
+                <p id="modalWinner" class="text-5xl md:text-6xl font-black text-transparent bg-clip-text mb-12 py-2 leading-tight filter drop-shadow-[0_2px_15px_rgba(255,255,255,0.1)] relative z-10 font-serif">
+                    <!-- 結果 -->
+                </p>
+                
+                <button id="modalOkButton" class="w-full py-5 bg-gradient-to-r from-yellow-700 via-yellow-600 to-yellow-700 text-white rounded-xl font-bold text-lg hover:brightness-110 transition-all shadow-[0_5px_20px_rgba(234,179,8,0.2)] active:scale-95 flex items-center justify-center gap-3 border-t border-yellow-400/30 tracking-widest font-serif">
+                    ACCEPT OUTCOME
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- ユーティリティ ---
+
+    // リッチなゴールド/深みのある色を生成
+    const hslToHex = (h, s, l) => {
+        l /= 100;
+        const a = s * Math.min(l, 1 - l) / 100;
+        const f = n => {
+            const k = (n + h / 30) % 12;
+            const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+            return Math.round(255 * color).toString(16).padStart(2, '0');
+        };
+        return `#${f(0)}${f(8)}${f(4)}`;
+    };
+
+    const getRandomColor = () => {
+        // カジノらしい彩度と輝度
+        const hue = Math.floor(Math.random() * 360);
+        return hslToHex(hue, 75, 45); 
+    };
+
+    const getCoordinatesForPercent = (percent) => {
+        const x = Math.cos(2 * Math.PI * percent);
+        const y = Math.sin(2 * Math.PI * percent);
+        return [x, y];
+    };
+    
+    // 紙吹雪 (ゴールド & シルバー & レッド)
+    const triggerConfetti = () => {
+        const total = 100; 
+        const colors = ['#d4af37', '#fef9c3', '#c0c0c0', '#b91c1c'];
+        const container = document.getElementById('app');
+
+        for (let i = 0; i < total; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.left = `${Math.random() * 100}vw`;
+            confetti.style.top = `${-Math.random() * 20}vh`; 
+            const scale = Math.random() * 0.8 + 0.5;
+            confetti.style.width = `${8 * scale}px`;
+            confetti.style.height = `${8 * scale}px`;
+            
+            // カジノチップのように丸くする
+            if (Math.random() > 0.5) confetti.style.borderRadius = '50%';
+
+            confetti.style.setProperty('--x', `${(Math.random() - 0.5) * 500}px`);
+            confetti.style.setProperty('--y', `${window.innerHeight + 100}px`);
+            container.appendChild(confetti);
+            setTimeout(() => { confetti.remove(); }, 4000);
+        }
+    };
+
+    // LEDライトの生成
+    const createLedLights = () => {
+        const container = document.getElementById('ledContainer');
+        const count = 36; // ライトの数を増やして豪華に
+        container.innerHTML = '';
+        
+        for (let i = 0; i < count; i++) {
+            const angle = (i / count) * 360;
+            const light = document.createElement('div');
+            
+            const radian = (angle * Math.PI) / 180;
+            const x = 50 + 48.5 * Math.cos(radian); 
+            const y = 50 + 48.5 * Math.sin(radian);
+            
+            light.className = 'led-light absolute w-1.5 h-1.5 rounded-full bg-yellow-200 shadow-[0_0_5px_rgba(253,224,71,0.8)]';
+            light.style.left = `${x}%`;
+            light.style.top = `${y}%`;
+            light.style.transform = `translate(-50%, -50%)`;
+            light.style.animationDelay = `${i * 0.05}s`; // ウェーブのような点滅
+            
+            container.appendChild(light);
+        }
+    };
+
+
+    // --- メインロジック ---
+
+    const DEFAULT_ITEMS = [
+        { id: '1', text: '風呂掃除', count: 1, color: '#9f1239', grouped: false }, 
+        { id: '2', text: 'トイレ掃除', count: 2, color: '#1e3a8a', grouped: false }, 
+        { id: '3', text: 'キッチン掃除', count: 3, color: '#064e3b', grouped: false }, 
+        { id: '4', text: 'ゴミ出し', count: 3, color: '#92400e', grouped: false }, 
+        { id: '5', text: '休憩', count: 1, color: '#b45309', grouped: true }, 
+    ];
+    
+    const GRAND_WIN_KEYWORDS = ['休憩', 'ボーナス', '大当たり', 'WIN'];
+    const STANDARD_WIN_KEYWORDS = ['ゴミ出し', '勝利'];
+    const GRAND_LOSE_KEYWORDS = ['風呂掃除', '大凶', 'LOSE']; 
+    const RETRY_KEYWORDS = ['キッチン掃除', 'もう一度', 'RETRY']; 
+    const LOSE_KEYWORDS = ['トイレ掃除', 'はずれ'];
+
+
+    let items = []; 
+    let presets = {}; 
+    let currentPresetId = 'current'; 
+    let currentPresetName = 'My Table';
+
+    let isSpinning = false;
+    let rotation = 0;
+    let baseSegments = [];
+    let drawSegments = [];
+
+    const DURATION = 5000; // 長めのスピンで溜めを作る
+    
+    // --- Audio (Tone.js) ---
+    let spinLoop = null;
+    let grandWinSynth = null;
+    let standardWinSynth = null;
+    let loserSynth = null;
+    let generalSynth = null;
+    let ghostSynth = null; // お化け用
+
+    const initializeAudio = () => {
+        // 大勝利: 重厚なシンセブラス
+        grandWinSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "sawtooth" },
+            envelope: { attack: 0.05, decay: 0.2, sustain: 0.3, release: 1 },
+            volume: -2
+        }).toDestination();
+        
+        // 通常: マリンバのような上品な音
+        standardWinSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "sine" },
+            envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.5 }
+        }).toDestination();
+
+        loserSynth = new Tone.PolySynth(Tone.AMSynth).toDestination();
+
+        generalSynth = new Tone.MembraneSynth({
+            volume: -5
+        }).toDestination();
+        
+        // お化け用SE: カラスの鳴き声っぽい不協和音
+        ghostSynth = new Tone.PolySynth(Tone.FMSynth, {
+             oscillator: { type: "square" },
+             envelope: { attack: 0.1, decay: 0.8, sustain: 0.1, release: 1 },
+             harmonicity: 1.5,
+             modulationIndex: 10
+        }).toDestination();
+
+        // 回転音: ルーレットのボールが回る音のような摩擦音
+        spinLoop = new Tone.Loop(time => {
+            generalSynth.triggerAttackRelease("C1", "64n", time, 0.05);
+        }, "16n");
+        
+        Tone.Transport.bpm.value = 500; 
+    };
+
+    const startSpinAudio = async () => {
+        try {
+            if (Tone.context.state !== 'running') await Tone.start();
+            if (spinLoop) {
+                spinLoop.start(0);
+                Tone.Transport.start();
+            }
+        } catch (e) { console.error("Audio error", e); }
+    };
+    
+    // お化けSE再生
+    const playGhostSound = async () => {
+         try {
+            if (Tone.context.state !== 'running') await Tone.start();
+            // 不協和音
+            ghostSynth.triggerAttackRelease(["C#5", "F5", "G#5"], "0.5");
+        } catch (e) { console.error("Audio error", e); }
+    };
+
+    const stopSpinAudio = (level) => {
+        Tone.Transport.stop();
+        if (spinLoop) spinLoop.stop();
+        
+        const now = Tone.now();
+
+        if (level === 'GRAND_WIN') {
+            // ファンファーレ
+            grandWinSynth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "0.3", now);
+            grandWinSynth.triggerAttackRelease(["E4", "G4", "B4", "E5"], "0.3", now + 0.3);
+            grandWinSynth.triggerAttackRelease(["G4", "C5", "E5", "G5"], "2.0", now + 0.6);
+        } else if (level === 'STANDARD_WIN') {
+            standardWinSynth.triggerAttackRelease(["C5", "E5", "A5"], "0.5");
+        } else if (level === 'GRAND_LOSE') {
+            loserSynth.triggerAttackRelease(["C3", "B2", "Bb2"], "1.5");
+        } else if (level === 'RETRY') {
+             standardWinSynth.triggerAttackRelease("G4", "0.2");
+        } else if (level === 'LOSE') {
+            generalSynth.triggerAttackRelease("C2", "8n");
+        }
+    };
+    
+    // --- DOM ---
+    const bodyElement = document.getElementById('bodyElement');
+    const wheelElement = document.getElementById('wheel');
+    const spinButton = document.getElementById('spinButton');
+    const itemsContainer = document.getElementById('itemsContainer');
+    const addItemForm = document.getElementById('addItemForm');
+    const newInputText = document.getElementById('newInputText');
+    const resultModal = document.getElementById('resultModal');
+    const closeModalButton = document.getElementById('closeModalButton');
+    const modalOkButton = document.getElementById('modalOkButton');
+    const segmentCountDisplay = document.getElementById('segmentCountDisplay');
+    const reShuffleButton = document.getElementById('reShuffleButton');
+    const minItemsWarning = document.getElementById('minItemsWarning');
+    const clearAllButton = document.getElementById('clearAllButton');
+    const presetNameInput = document.getElementById('presetNameInput');
+    const savePresetButton = document.getElementById('savePresetButton');
+    const presetSelect = document.getElementById('presetSelect');
+    const deletePresetButton = document.getElementById('deletePresetButton');
+    const resetButton = document.getElementById('resetButton');
+    
+    const ghostTrigger = document.getElementById('ghostTrigger');
+    const tiltWheelContainer = document.getElementById('tiltWheelContainer');
+
+    // --- ロジック ---
+
+    const loadPresets = () => {
+        try {
+            const storedPresets = localStorage.getItem('roulettePresets');
+            if (storedPresets) presets = JSON.parse(storedPresets);
+            const storedCurrentItems = localStorage.getItem('rouletteCurrentItems');
+            if (storedCurrentItems) {
+                const parsedItems = JSON.parse(storedCurrentItems);
+                items = parsedItems.length > 0 ? parsedItems : [...DEFAULT_ITEMS];
+            } else {
+                items = [...DEFAULT_ITEMS];
+            }
+        } catch (e) {
+            presets = {};
+            items = [...DEFAULT_ITEMS];
+        }
+    };
+
+    const saveCurrentItems = () => {
+        localStorage.setItem('rouletteCurrentItems', JSON.stringify(items));
+    };
+
+    const savePresets = () => {
+        localStorage.setItem('roulettePresets', JSON.stringify(presets));
+    };
+
+    const handleResetAll = () => {
+        if (window.confirm("Initialize betting table?")) {
+            localStorage.removeItem('rouletteCurrentItems');
+            localStorage.removeItem('roulettePresets');
+            presets = {};
+            items = [...DEFAULT_ITEMS];
+            currentPresetId = 'current';
+            currentPresetName = 'My Table';
+            updateUI();
+        }
+    };
+
+    const renderPresetSelect = () => {
+        presetSelect.innerHTML = `<option value="current">-- ${currentPresetName} --</option>`;
+        const sortedPresets = Object.entries(presets).sort(([, a], [, b]) => a.name.localeCompare(b.name));
+        sortedPresets.forEach(([id, preset]) => {
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = `${preset.name} (${preset.items.length})`;
+            if (id === currentPresetId) {
+                option.selected = true;
+                presetNameInput.value = preset.name;
+                currentPresetName = preset.name;
+            }
+            presetSelect.appendChild(option);
+        });
+        deletePresetButton.disabled = isSpinning || currentPresetId === 'current';
+        if (currentPresetId === 'current') presetNameInput.value = currentPresetName;
+    };
+
+    const handleSavePreset = () => {
+        const name = presetNameInput.value.trim();
+        if (!name) return;
+        const id = currentPresetId !== 'current' ? currentPresetId : 'preset-' + Date.now();
+        presets[id] = { name: name, items: JSON.parse(JSON.stringify(items)) };
+        savePresets();
+        currentPresetId = id;
+        currentPresetName = name;
+        updateUI(); 
+    };
+
+    const handleDeletePreset = () => {
+        if (currentPresetId === 'current') return;
+        if (window.confirm(`Delete "${currentPresetName}"?`)) {
+            delete presets[currentPresetId];
+            savePresets();
+            items = [...DEFAULT_ITEMS];
+            currentPresetId = 'current';
+            currentPresetName = 'My Table';
+            saveCurrentItems();
+            updateUI();
+        }
+    };
+
+    const handleLoadPreset = (id) => {
+        if (id === 'current') {
+            const storedCurrent = localStorage.getItem('rouletteCurrentItems');
+            items = storedCurrent ? JSON.parse(storedCurrent) : [...DEFAULT_ITEMS];
+            currentPresetId = 'current';
+            currentPresetName = 'My Table';
+        } else if (presets[id]) {
+            items = JSON.parse(JSON.stringify(presets[id].items));
+            currentPresetId = id;
+            currentPresetName = presets[id].name;
+            saveCurrentItems(); 
+        }
+        updateUI();
+    };
+    
+    presetSelect.addEventListener('change', (e) => handleLoadPreset(e.target.value));
+    savePresetButton.addEventListener('click', handleSavePreset);
+    deletePresetButton.addEventListener('click', handleDeletePreset);
+    resetButton.addEventListener('click', handleResetAll);
+    presetNameInput.addEventListener('input', (e) => {
+        currentPresetName = e.target.value;
+        if (currentPresetId === 'current') presetSelect.options[0].textContent = `-- ${currentPresetName} --`;
+    });
+
+    // --- Shuffle Logic ---
+    const getSmartShuffledSegments = () => {
+        let units = [];
+        items.forEach(item => {
+            if (item.grouped) {
+                let groupContent = [];
+                for (let i = 0; i < item.count; i++) groupContent.push({ ...item, uniqueId: `${item.id}-${i}` });
+                units.push({ id: item.id, text: item.text, color: item.color, content: groupContent });
+            } else {
+                for (let i = 0; i < item.count; i++) units.push({ id: item.id, text: item.text, color: item.color, content: [{ ...item, uniqueId: `${item.id}-${i}` }] });
+            }
+        });
+        if (units.length <= 1) return units.flatMap(unit => unit.content);
+
+        const countConflicts = (arr) => {
+            let c = 0;
+            for (let i = 0; i < arr.length; i++) {
+                if (arr[i].text === arr[(i + 1) % arr.length].text) c++;
+            }
+            return c;
+        };
+
+        let bestOrder = [...units];
+        let minConflicts = units.length;
+        for (let t = 0; t < 10; t++) {
+            let currentOrder = [...units];
+            for (let i = currentOrder.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [currentOrder[i], currentOrder[j]] = [currentOrder[j], currentOrder[i]];
+            }
+            let currentConflicts = countConflicts(currentOrder);
+            for (let k = 0; k < 100; k++) {
+                if (currentConflicts === 0) break;
+                const idx1 = Math.floor(Math.random() * currentOrder.length);
+                const idx2 = Math.floor(Math.random() * currentOrder.length);
+                if (idx1 === idx2) continue;
+                [currentOrder[idx1], currentOrder[idx2]] = [currentOrder[idx2], currentOrder[idx1]];
+                const newConflicts = countConflicts(currentOrder);
+                if (newConflicts < currentConflicts) currentConflicts = newConflicts;
+                else [currentOrder[idx1], currentOrder[idx2]] = [currentOrder[idx2], currentOrder[idx1]];
+            }
+            if (currentConflicts < minConflicts) {
+                minConflicts = currentConflicts;
+                bestOrder = [...currentOrder];
+                if (minConflicts === 0) break;
+            }
+        }
+        return bestOrder.flatMap(unit => unit.content);
+    };
+
+    const calculateSegments = () => {
+        baseSegments = getSmartShuffledSegments();
+        if (baseSegments.length === 0) {
+            drawSegments = [];
+            return;
+        }
+        const isSameGroup = (a, b) => a.text === b.text && a.color === b.color;
+        let rotatedSegments = [...baseSegments];
+        if (baseSegments.length > 1) {
+            const allSame = baseSegments.every(s => isSameGroup(s, baseSegments[0]));
+            if (!allSame && isSameGroup(baseSegments[0], baseSegments[baseSegments.length - 1])) {
+                const firstDifferentIndex = baseSegments.findIndex(s => !isSameGroup(s, baseSegments[0]));
+                if (firstDifferentIndex !== -1) {
+                    const part1 = baseSegments.slice(firstDifferentIndex);
+                    const part2 = baseSegments.slice(0, firstDifferentIndex);
+                    rotatedSegments = [...part1, ...part2];
+                }
+            }
+        }
+        const merged = [];
+        rotatedSegments.forEach(seg => {
+            const last = merged[merged.length - 1];
+            if (last && isSameGroup(last, seg)) last.span++;
+            else merged.push({ ...seg, span: 1 });
+        });
+        drawSegments = merged;
+    };
+
+    // --- Render Wheel (Rich SVG) ---
+    const renderWheel = () => {
+        if (baseSegments.length === 0) {
+            wheelElement.innerHTML = `<div class="w-full h-full flex items-center justify-center text-slate-500 font-serif font-bold italic tracking-widest">Place Your Bets</div>`;
+            return;
+        }
+
+        const totalItems = baseSegments.length;
+        // SVG内でグラデーションやフィルタを定義して質感を高める
+        let svgContent = `
+        <svg viewBox="-1 -1 2 2" class="w-full h-full transform -rotate-90">
+            <defs>
+                <radialGradient id="glassShine" cx="0.5" cy="0.5" r="0.8" fx="0.2" fy="0.2">
+                    <stop offset="0%" stop-color="white" stop-opacity="0.3"/>
+                    <stop offset="100%" stop-color="white" stop-opacity="0.0"/>
+                </radialGradient>
+                <filter id="textShadow">
+                     <feDropShadow dx="0.002" dy="0.002" stdDeviation="0.002" flood-color="rgba(0,0,0,0.8)"/>
+                </filter>
+            </defs>
+        `;
+
+        let accumulatedSpan = 0;
+        
+        drawSegments.forEach((segment) => {
+            const startPercent = accumulatedSpan / totalItems;
+            accumulatedSpan += segment.span;
+            const endPercent = accumulatedSpan / totalItems;
+            
+            const [startX, startY] = getCoordinatesForPercent(startPercent);
+            const [endX, endY] = getCoordinatesForPercent(endPercent);
+            
+            const largeArcFlag = segment.span * (1 / totalItems) > 0.5 ? 1 : 0;
+            const pathData = `M 0 0 L ${startX} ${startY} A 1 1 0 ${largeArcFlag} 1 ${endX} ${endY} L 0 0`;
+
+            svgContent += `
+                <path 
+                    d="${pathData}" 
+                    fill="${segment.color}" 
+                    stroke="rgba(255,255,255,0.15)" 
+                    stroke-width="0.005"
+                />
+            `;
+        });
+        
+        // ガラスの反射オーバーレイ
+        svgContent += `<circle cx="0" cy="0" r="1" fill="url(#glassShine)" style="pointer-events: none;" />`;
+
+        // テキスト
+        accumulatedSpan = 0;
+        drawSegments.forEach((segment) => {
+            const startPercent = accumulatedSpan / totalItems;
+            accumulatedSpan += segment.span;
+            const endPercent = accumulatedSpan / totalItems;
+            const midPercent = (startPercent + endPercent) / 2;
+            const rotationAngle = midPercent * 360; 
+
+            const textX = 0.6;
+            const textY = 0;
+            const fontSize = totalItems > 20 ? "0.06" : "0.08";
+            const textContent = segment.text.length > 8 ? segment.text.substring(0, 7) + '..' : segment.text;
+
+            if (totalItems <= 50) {
+                svgContent += `
+                    <text
+                        x="${textX}"
+                        y="${textY}"
+                        fill="white"
+                        font-family="'Cinzel', 'Noto Serif JP', serif"
+                        font-size="${fontSize}"
+                        font-weight="bold"
+                        text-anchor="middle"
+                        dominant-baseline="middle"
+                        transform="rotate(${rotationAngle})"
+                        filter="url(#textShadow)"
+                        style="pointer-events: none; user-select: none;"
+                    >
+                        ${textContent}
+                    </text>
+                `;
+            }
+        });
+        
+        svgContent += `</svg>`;
+        wheelElement.innerHTML = svgContent;
+    };
+
+    const renderItemsList = () => {
+        itemsContainer.innerHTML = '';
+        const totalItems = items.reduce((sum, item) => sum + item.count, 0);
+
+        items.forEach((item, index) => {
+            const percent = totalItems > 0 ? ((item.count / totalItems) * 100).toFixed(0) : 0;
+            const itemHtml = `
+                <div class="p-3 bg-[#0a231c]/80 rounded-lg border border-green-800/40 hover:border-yellow-600/60 transition-all group flex gap-3 items-center">
+                    
+                    <div class="relative w-8 h-8 rounded-full shadow-inner ring-1 ring-green-600 overflow-hidden cursor-pointer hover:scale-110 transition-transform flex-shrink-0">
+                        <input type="color" value="${item.color}" data-id="${item.id}" onchange="handleUpdateColor(this.dataset.id, this.value)" ${isSpinning ? 'disabled' : ''} />
+                    </div>
+
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-1">
+                            <input
+                                type="text"
+                                value="${item.text}"
+                                data-id="${item.id}"
+                                onchange="handleUpdateItemText(this.dataset.id, this.value)"
+                                ${isSpinning ? 'disabled' : ''}
+                                class="bg-transparent text-yellow-100 font-bold font-serif text-sm w-full focus:outline-none border-b border-transparent focus:border-yellow-600 placeholder-green-700/50"
+                            />
+                        </div>
+                        <div class="flex items-center gap-2">
+                             <input
+                                type="range"
+                                min="1" max="50" step="1"
+                                value="${item.count}"
+                                data-id="${item.id}"
+                                onchange="handleUpdateCount(this.dataset.id, this.value)"
+                                ${isSpinning ? 'disabled' : ''}
+                                class="w-20 h-1 bg-green-900 rounded-lg appearance-none cursor-pointer accent-yellow-600"
+                            />
+                            <span class="text-xs text-green-400 font-mono w-6 text-right">${item.count}</span>
+                            <span class="text-[10px] text-green-600/70 ml-auto">${percent}%</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1 items-end">
+                        <button onclick="handleRemoveItem('${item.id}')" ${isSpinning || items.length <= 2 ? 'disabled' : ''} class="text-green-700 hover:text-red-400 disabled:opacity-0 p-1 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                         <button onclick="handleToggleGrouped('${item.id}')" ${isSpinning ? 'disabled' : ''} class="${item.grouped ? 'text-yellow-500' : 'text-green-800'} hover:text-yellow-400 p-1 transition-colors" title="Group/Scatter">
+                            <i data-lucide="magnet" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            itemsContainer.insertAdjacentHTML('beforeend', itemHtml);
+        });
+
+        renderPresetSelect();
+        spinButton.disabled = isSpinning || baseSegments.length < 2;
+        reShuffleButton.disabled = isSpinning;
+        clearAllButton.disabled = isSpinning || items.length === 0;
+        segmentCountDisplay.textContent = `TOTAL AREAS: ${drawSegments.length}`;
+        if (items.length < 2) minItemsWarning.classList.remove('hidden');
+        else minItemsWarning.classList.add('hidden');
+        lucide.createIcons();
+    };
+
+    const updateUI = () => {
+        calculateSegments();
+        renderWheel();
+        renderItemsList();
+        saveCurrentItems(); 
+    };
+
+    // --- Handlers ---
+    window.handleUpdateColor = (id, color) => {
+        const idx = items.findIndex(i => i.id === id);
+        if (idx !== -1) { items[idx].color = color; updateUI(); }
+    };
+    window.handleUpdateItemText = (id, val) => {
+        if (!val.trim()) return;
+        const idx = items.findIndex(i => i.id === id);
+        if (idx !== -1) { items[idx].text = val.trim(); updateUI(); }
+    };
+    window.handleUpdateCount = (id, val) => {
+        const count = Math.max(1, Math.min(50, parseInt(val) || 1));
+        const idx = items.findIndex(i => i.id === id);
+        if (idx !== -1) { items[idx].count = count; updateUI(); }
+    };
+    window.handleToggleGrouped = (id) => {
+        const idx = items.findIndex(i => i.id === id);
+        if (idx !== -1) { items[idx].grouped = !items[idx].grouped; updateUI(); }
+    };
+    window.handleRemoveItem = (id) => {
+        if (items.length <= 2) return;
+        items = items.filter(i => i.id !== id);
+        updateUI();
+    };
+    
+    addItemForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = newInputText.value.trim();
+        if (text) {
+            items.push({ id: Date.now().toString(), text, count: 5, grouped: false, color: getRandomColor() });
+            newInputText.value = '';
+            updateUI();
+        }
+    });
+    
+    clearAllButton.addEventListener('click', () => {
+        if(confirm("Clear all bets?")) { items = []; updateUI(); }
+    });
+    
+    reShuffleButton.addEventListener('click', updateUI);
+
+    spinButton.addEventListener('click', () => {
+        if (isSpinning || baseSegments.length < 2) return;
+        startSpinAudio(); 
+        isSpinning = true;
+        renderItemsList(); 
+        
+        const finalRotation = rotation + 2160 + Math.floor(Math.random() * 360);
+        rotation = finalRotation;
+        wheelElement.style.transform = `rotate(${rotation}deg)`;
+
+        setTimeout(() => {
+            isSpinning = false;
+            renderItemsList(); 
+            const degreesPerSegment = 360 / baseSegments.length;
+            const winningAngle = (360 - (finalRotation % 360)) % 360;
+            const winningIndex = Math.floor(winningAngle / degreesPerSegment);
+            const index = Math.min(Math.max(winningIndex, 0), baseSegments.length - 1);
+            showResultModal(baseSegments[index].text);
+        }, DURATION);
+    });
+
+    const showResultModal = (text) => {
+        const textL = text.toLowerCase();
+        let type = 'NEUTRAL';
+        if (GRAND_LOSE_KEYWORDS.some(k => textL.includes(k.toLowerCase()))) type = 'GRAND_LOSE';
+        else if (GRAND_WIN_KEYWORDS.some(k => textL.includes(k.toLowerCase()))) type = 'GRAND_WIN';
+        else if (STANDARD_WIN_KEYWORDS.some(k => textL.includes(k.toLowerCase()))) type = 'STANDARD_WIN';
+        else if (RETRY_KEYWORDS.some(k => textL.includes(k.toLowerCase()))) type = 'RETRY';
+        else if (LOSE_KEYWORDS.some(k => textL.includes(k.toLowerCase()))) type = 'LOSE';
+
+        if (type === 'GRAND_WIN') triggerConfetti();
+        stopSpinAudio(type);
+
+        const icon = document.getElementById('modalIcon');
+        const title = document.getElementById('modalTitle');
+        const winner = document.getElementById('modalWinner');
+        const content = document.getElementById('modalContent');
+        
+        content.style.animation = '';
+        icon.innerHTML = '';
+        icon.className = "mx-auto w-32 h-32 rounded-full flex items-center justify-center mb-6 border-[6px] shadow-2xl relative z-10 transition-transform hover:scale-105 duration-500";
+
+        if (type === 'GRAND_WIN') {
+            icon.innerHTML = `<i data-lucide="crown" class="w-20 h-20 text-yellow-400 drop-shadow-md"></i>`;
+            icon.classList.add('bg-gradient-to-br', 'from-yellow-700', 'to-yellow-900', 'border-yellow-500', 'animate-pulse-gold');
+            title.textContent = 'JACKPOT!!';
+            title.className = "text-yellow-400 font-black mb-3 tracking-[0.5em] uppercase text-xl font-serif";
+            winner.className = "text-6xl font-black text-transparent bg-clip-text mb-12 py-2 bg-gradient-to-b from-yellow-200 via-yellow-400 to-yellow-700 filter drop-shadow-[0_2px_10px_rgba(234,179,8,0.5)] font-serif";
+        } else if (type === 'GRAND_LOSE') {
+            icon.innerHTML = `<i data-lucide="skull" class="w-20 h-20 text-gray-400 drop-shadow-md"></i>`;
+            icon.classList.add('bg-gradient-to-br', 'from-red-950', 'to-black', 'border-red-900');
+            title.textContent = 'DISASTER...';
+            title.className = "text-red-500 font-bold mb-3 tracking-widest uppercase font-serif";
+            winner.className = "text-5xl font-black text-transparent bg-clip-text mb-12 py-2 bg-gradient-to-b from-red-500 to-black font-serif";
+            content.style.animation = 'sink 2s forwards';
+            setTimeout(() => { resultModal.classList.add('hidden'); content.style.animation = ''; }, 2000);
+        } else {
+             icon.innerHTML = `<i data-lucide="star" class="w-20 h-20 text-white drop-shadow-md"></i>`;
+             icon.classList.add('bg-[#1a4034]', 'border-green-700');
+             title.textContent = 'RESULT';
+             title.className = "text-green-400/80 font-bold mb-3 tracking-widest uppercase font-serif";
+             winner.className = "text-5xl font-black text-white mb-12 py-2 font-serif text-shadow";
+        }
+
+        winner.textContent = text;
+        resultModal.classList.remove('hidden');
+        lucide.createIcons();
+    };
+
+    // --- Ghost Mode Logic ---
+    let originalItems = [];
+    
+    ghostTrigger.addEventListener('click', () => {
+        playGhostSound();
+        const effects = [
+            'vanish', 'spin-fast', 'run-away', 'flip', 'fly-text', 'curse'
+        ];
+        // ランダム選択
+        const effect = effects[Math.floor(Math.random() * effects.length)];
+        
+        // 全画面エフェクト
+        bodyElement.classList.add('haunted-bg');
+        
+        console.log(`Ghost Effect Triggered: ${effect}`);
+
+        // 各エフェクト処理
+        switch(effect) {
+            case 'vanish':
+                // 文字が消える
+                wheelElement.classList.add('ghost-vanish');
+                setTimeout(() => {
+                    wheelElement.classList.remove('ghost-vanish');
+                    bodyElement.classList.remove('haunted-bg');
+                }, 4000);
+                break;
+                
+            case 'spin-fast':
+                // 高速回転
+                wheelElement.classList.add('ghost-spin-fast');
+                setTimeout(() => {
+                    wheelElement.classList.remove('ghost-spin-fast');
+                    bodyElement.classList.remove('haunted-bg');
+                }, 4000);
+                break;
+                
+            case 'run-away':
+                // 逃げる
+                tiltWheelContainer.classList.add('ghost-run-away');
+                setTimeout(() => {
+                    tiltWheelContainer.classList.remove('ghost-run-away');
+                    bodyElement.classList.remove('haunted-bg');
+                }, 5000);
+                break;
+
+            case 'flip':
+                // 反転
+                tiltWheelContainer.classList.add('ghost-flip');
+                setTimeout(() => {
+                    tiltWheelContainer.classList.remove('ghost-flip');
+                    bodyElement.classList.remove('haunted-bg');
+                }, 4000);
+                break;
+                
+            case 'fly-text':
+                // 文字が飛ぶ (文字ごとにランダムな方向へ)
+                const textElements = wheelElement.querySelectorAll('text');
+                wheelElement.classList.add('ghost-fly-text');
+                textElements.forEach(el => {
+                    const tx = (Math.random() - 0.5) * 200 + 'px';
+                    const ty = (Math.random() - 0.5) * 200 + 'px';
+                    const tr = (Math.random() - 0.5) * 720 + 'deg';
+                    el.style.setProperty('--tx', tx);
+                    el.style.setProperty('--ty', ty);
+                    el.style.setProperty('--tr', tr);
+                });
+                setTimeout(() => {
+                    wheelElement.classList.remove('ghost-fly-text');
+                    bodyElement.classList.remove('haunted-bg');
+                    // スタイルリセットのため再描画
+                    renderWheel();
+                }, 4000);
+                break;
+                
+            case 'curse':
+                // 全部同じ文字（呪）になる
+                originalItems = JSON.parse(JSON.stringify(items));
+                wheelElement.classList.add('ghost-font');
+                
+                const curses = ['呪', '死', '苦', '👻', '無'];
+                const curseWord = curses[Math.floor(Math.random() * curses.length)];
+                
+                items.forEach(item => item.text = curseWord);
+                updateUI(); // 再描画して反映
+                
+                setTimeout(() => {
+                    items = originalItems;
+                    wheelElement.classList.remove('ghost-font');
+                    bodyElement.classList.remove('haunted-bg');
+                    updateUI(); // 元に戻す
+                }, 4000);
+                break;
+        }
+    });
+
+    closeModalButton.addEventListener('click', () => { resultModal.classList.add('hidden'); });
+    modalOkButton.addEventListener('click', () => { resultModal.classList.add('hidden'); });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        createLedLights();
+        initializeAudio(); 
+        loadPresets();
+        updateUI();
+    });
+</script>
+</body>
+</html>
